@@ -1,0 +1,25 @@
+name: Unzip project
+on: [push, workflow_dispatch]
+permissions:
+  contents: write
+jobs:
+  unzip:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Extract zip to root
+        run: |
+          set -e
+          shopt -s nullglob
+          zips=(*.zip)
+          if [ ${#zips[@]} -eq 0 ]; then echo "No zip found"; exit 0; fi
+          for z in "${zips[@]}"; do unzip -o "$z"; rm "$z"; done
+          if [ ! -f package.json ]; then
+            inner=$(find . -maxdepth 2 -name package.json -not -path './.github/*' | head -n 1)
+            if [ -n "$inner" ]; then dir=$(dirname "$inner"); cp -a "$dir"/. .; rm -rf "$dir"; fi
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add -A
+          git commit -m "Unzip project contents" || echo "No changes"
+          git push
